@@ -1,0 +1,36 @@
+{
+  "title": "Noise-control SET commands",
+  "goal": "Check whether the documented SET commands work on the M4 and what each sounds like. Every change is undone in the next step.",
+  "steps": [
+    { "id": "prep", "do": "Put the headphones on and start some music, not too loud. If transparency is on, double-tap to get back to ANC.", "why": "Every test starts from your normal state: ANC on, transparency off, adaptive on, anti-wind auto." },
+
+    { "id": "get-combined", "do": "Read the M4 combined noise-control setting.", "why": "1A01 got no reply last time, but that was before notifications were registered.", "send": { "cmd": "1A01" } },
+    { "id": "get-anc", "do": "Read ANC on/off.", "send": { "cmd": "1A05" } },
+    { "id": "get-transp", "do": "Read transparency on/off.", "send": { "cmd": "1805" } },
+    { "id": "get-level", "do": "Read transparency level.", "send": { "cmd": "1A03" } },
+
+    { "id": "transp-on", "do": "Turn transparency ON.", "send": { "cmd": "1804", "payload": "01" },
+      "ask": { "q": "Can you hear the room now (like after a double-tap)?", "options": ["Yes, transparency is on", "No change", "Something else (add a note)"] } },
+    { "id": "level-25", "do": "Set transparency level to 25.", "why": "Transparency should stay on, just weaker.", "send": { "cmd": "1A02", "payload": "19" },
+      "ask": { "q": "Did the room sound get quieter?", "options": ["Yes, quieter", "No change", "It switched mode entirely", "Something else (add a note)"] } },
+    { "id": "level-100", "do": "Set transparency level back to 100.", "send": { "cmd": "1A02", "payload": "64" },
+      "ask": { "q": "Is the room sound back to full?", "options": ["Yes", "No", "Not sure"] } },
+    { "id": "transp-off", "do": "Turn transparency OFF.", "send": { "cmd": "1804", "payload": "00" },
+      "ask": { "q": "Back to noise cancelling?", "options": ["Yes, ANC again", "No change", "Something else (add a note)"] } },
+
+    { "id": "anc-off", "do": "Turn ANC OFF.", "send": { "cmd": "1A04", "payload": "00" },
+      "ask": { "q": "Did noise cancelling turn off (more background noise, but no transparency boost)?", "options": ["Yes, ANC off", "No change", "Something else (add a note)"] } },
+    { "id": "anc-on", "do": "Turn ANC back ON.", "send": { "cmd": "1A04", "payload": "01" },
+      "ask": { "q": "Is noise cancelling back?", "options": ["Yes", "No", "Not sure"] } },
+
+    { "id": "adaptive-off", "do": "Turn ADAPTIVE ANC off (combined property: mode 3, state 0).", "why": "Adaptive is subtle; 'no audible change' is fine. The frames matter more here.", "send": { "cmd": "1A00", "payload": "0300" },
+      "ask": { "q": "Any audible change?", "options": ["Yes (add a note)", "No", "Not sure"] } },
+    { "id": "adaptive-on", "do": "Turn ADAPTIVE ANC back on (mode 3, state 1).", "send": { "cmd": "1A00", "payload": "0301" } },
+
+    { "id": "antiwind-off", "do": "Turn ANTI-WIND off (mode 1, state 0).", "why": "Probably inaudible indoors; checking the device accepts it.", "send": { "cmd": "1A00", "payload": "0100" } },
+    { "id": "antiwind-auto", "do": "Set ANTI-WIND back to auto (mode 1, state 2).", "send": { "cmd": "1A00", "payload": "0102" } },
+
+    { "id": "verify", "do": "Read the combined setting again.", "why": "Should match the start: anti-wind auto, transparency off, adaptive on.", "send": { "cmd": "1A01" } },
+    { "id": "final", "do": "Does everything sound like it did at the start? If not, describe it in the note box, then click Done.", "why": "Making sure nothing was left changed." }
+  ]
+}

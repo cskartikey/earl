@@ -1,0 +1,16 @@
+{
+  "title": "Find the 'pause music in transparency' setting",
+  "goal": "Change the setting in the phone app while the Mac listens, so we can see which frame carries it. Then the menu bar app can turn it off.",
+  "steps": [
+    { "id": "prep", "do": "Open Sennheiser Smart Control on your phone and let it connect to the headphones. Keep this page open on the Mac.", "why": "This time we WANT the phone app connected: it's the only thing that knows this setting's ID. If the app can't connect while the Mac is connected, note that and click Done." },
+    { "id": "baseline", "do": "Don't touch anything.", "why": "The phone app sends its own traffic when it connects; this separates that from the setting change.", "auto": 8 },
+    { "id": "find", "do": "In the app, find the Transparent Hearing option that pauses music (something like 'Pause playback' vs 'Keep playback'). Don't change it yet. Note what it's called and what it's set to now.", "why": "So we know the exact name and current value." },
+    { "id": "toggle-1", "do": "Switch it to the OTHER option (e.g. 'Keep playback').", "why": "The main event: look for an unknown frame right after this." },
+    { "id": "wait-1", "do": "Don't touch anything.", "auto": 5 },
+    { "id": "toggle-2", "do": "Switch it back to what it was.", "why": "A second change confirms the frame and shows both values." },
+    { "id": "wait-2", "do": "Don't touch anything.", "auto": 5 },
+    { "id": "toggle-3", "do": "Now set it to the option that KEEPS music playing, and leave it there.", "why": "Third data point, and leaves it set the way you want." },
+    { "id": "test", "do": "Play music on the Mac and double-tap the touchpad into transparency. Did the music keep playing? Add a note.", "why": "Checks that the setting really fixes the pause." },
+    { "id": "restore", "do": "Double-tap again to get back to ANC.", "why": "Back to normal." }
+  ]
+}

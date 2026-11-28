@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Probe Lab</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a66; --line: #e4e2dc;
+    --accent: #2f5bd3; --accent-ink: #fff; --ok: #1f8a4c; --warn: #b26b00; --err: #c23b30;
+    --notif: #2f5bd3; --resp: #1f8a4c; --tx: #8a8780; --chip: #efeee9; --hl: #fff6d6;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151515; --panel: #1e1e1d; --ink: #ecebe6; --muted: #9a9892; --line: #2f2f2d;
+      --accent: #6d8ef0; --accent-ink: #0d0d0d; --ok: #4cc27f; --warn: #e0a040; --err: #ef6b5f;
+      --notif: #7d9cf5; --resp: #4cc27f; --tx: #77756f; --chip: #2a2a28; --hl: #3a3420;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 -apple-system, system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tx); }
+  .dot.live { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
+  .dot.starting { background: var(--warn); }
+  .spacer { flex: 1; }
+  select, button, textarea { font: inherit; color: inherit; }
+  select { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+  button { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--muted); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button.big { font-size: 18px; padding: 12px 28px; border-radius: 10px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; padding: 20px; max-width: 1400px; margin: 0 auto; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; padding: 16px; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  .card { padding: 24px; }
+  .eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+  .do { font-size: 26px; line-height: 1.25; font-weight: 650; margin: 0 0 10px; text-wrap: balance; }
+  .why { color: var(--muted); margin: 0 0 20px; }
+  .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .countdown { font-variant-numeric: tabular-nums; color: var(--muted); }
+  textarea { width: 100%; min-height: 56px; resize: vertical; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 16px 0 0; }
+  .settle { margin-top: 14px; height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; visibility: hidden; }
+  .settle.on { visibility: visible; }
+  .settle > div { height: 100%; width: 0; background: var(--accent); }
+  .steps { list-style: none; margin: 16px 0 0; padding: 0; }
+  .steps li { padding: 10px 14px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 22px 1fr; gap: 4px 8px; }
+  .steps li .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .steps li.current { background: var(--hl); }
+  .steps li.done .n { color: var(--ok); }
+  .steps li.skipped { opacity: .55; }
+  .steps .frames { grid-column: 2; display: flex; gap: 4px; flex-wrap: wrap; }
+  .chip { font: 12px var(--mono); background: var(--chip); border-radius: 5px; padding: 1px 6px; }
+  .chip.none { font-family: inherit; color: var(--muted); background: none; padding: 0; }
+  .feed-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .feed-head h2 { font-size: 14px; margin: 0; }
+  .feed { height: calc(100vh - 170px); min-height: 360px; overflow-y: auto; font: 13px/1.5 var(--mono); }
+  @media (max-width: 860px) { .feed { height: 60vh; } }
+  .row { display: grid; grid-template-columns: 92px 92px minmax(0, 1fr); gap: 10px; padding: 3px 16px; border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+  .row .t { color: var(--muted); }
+  .row.notification .id { color: var(--notif); font-weight: 600; }
+  .row.response .id { color: var(--resp); }
+  .row.error .id { color: var(--err); font-weight: 600; }
+  .row.tx { color: var(--tx); }
+  .row .meaning { font-family: -apple-system, system-ui, sans-serif; color: var(--muted); }
+  .row .meaning b { color: var(--ink); font-weight: 600; }
+  .row.mark { background: var(--hl); font-family: -apple-system, system-ui, sans-serif; }
+  .row.mark .id { font-weight: 650; }
+  .row.probe { color: var(--muted); font-family: -apple-system, system-ui, sans-serif; }
+  .row.new { animation: flash 1.2s ease-out; }
+  @keyframes flash { from { background: color-mix(in srgb, var(--accent) 25%, transparent); } }
+  label.toggle { font-size: 13px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+  .empty { padding: 32px 16px; color: var(--muted); text-align: center; font-family: -apple-system, system-ui, sans-serif; }
+  .goal { color: var(--muted); margin: 0 0 16px; }
+  .sendbox { display: none; margin: 0 0 18px; padding: 10px 12px; border-radius: 8px; background: var(--chip); font: 14px var(--mono); }
+  .sendbox.on { display: block; }
+  .sendbox .reply { display: block; margin-top: 4px; font-family: -apple-system, system-ui, sans-serif; color: var(--muted); }
+  .sendbox .reply.ok { color: var(--ok); } .sendbox .reply.err { color: var(--err); }
+  .ask { display: none; margin-top: 18px; }
+  .ask.on { display: block; }
+  .ask p { margin: 0 0 10px; font-weight: 600; }
+  .ask .opts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .extras { grid-column: 2; font-size: 13px; }
+  .extras .answer { color: var(--ink); }
+  .extras .noteline { color: var(--ink); background: var(--hl); border-radius: 6px; padding: 3px 8px; margin: 3px 0; }
+  .extras .noteline span { color: var(--muted); font: 12px var(--mono); }
+  .linkbtn { border: 0; background: none; padding: 2px 0; color: var(--accent); font-size: 13px; }
+  .linkbtn:hover { text-decoration: underline; }
+  .noteedit textarea { margin: 6px 0; }
+  .noteedit .actions button { padding: 4px 12px; font-size: 13px; }
+  kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Probe Lab · MOMENTUM 4</h1>
+  <span class="status"><span class="dot" id="dot"></span><span id="statusText">idle</span></span>
+  <span class="spacer"></span>
+  <select id="planSelect" aria-label="Plan"></select>
+  <button id="startBtn" class="primary">Start session</button>
+  <button id="stopBtn" disabled>Stop</button>
+</header>
+
+<main>
+  <section>
+    <div class="panel card" id="stepCard">
+      <p class="eyebrow" id="stepEyebrow">Ready</p>
+      <p class="do" id="stepDo">Pick a plan and start a session.</p>
+      <p class="why" id="stepWhy">The probe connects, registers for notifications and records the headphones' current state first. Then you'll get one instruction at a time.</p>
+      <div class="sendbox" id="sendbox"><span id="sendLabel"></span><span class="reply" id="sendReply"></span></div>
+      <div class="actions">
+        <button class="primary big" id="sendBtn" style="display:none">Send</button>
+        <button class="primary big" id="doneBtn" disabled>Done</button>
+        <button id="skipBtn" disabled>Skip</button>
+        <button id="redoBtn" disabled>Redo previous</button>
+        <span class="countdown" id="countdown"></span>
+      </div>
+      <div class="settle" id="settle"><div></div></div>
+      <div class="ask" id="ask"><p id="askQ"></p><div class="opts" id="askOpts"></div></div>
+      <textarea id="note" placeholder="Note for this step (optional): what you actually did, anything odd…"></textarea>
+      <p style="font-size:13px;color:var(--muted);margin:8px 0 0"><kbd>Enter</kbd> = Done (outside the note box) · after Done, frames keep counting toward the step for 3 s</p>
+    </div>
+
+    <div class="panel" style="margin-top:20px">
+      <div class="card" style="padding-bottom:0">
+        <p class="eyebrow">Plan</p>
+        <p class="goal" id="planGoal"></p>
+      </div>
+      <ol class="steps" id="stepList"></ol>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="feed-head">
+      <h2>Live frames</h2>
+      <span class="spacer"></span>
+      <label class="toggle"><input type="checkbox" id="showTx"> show sent</label>
+      <label class="toggle"><input type="checkbox" id="autoScroll" checked> auto-scroll</label>
+    </div>
+    <div class="feed" id="feed"><div class="empty">Frames show up here once a session starts.</div></div>
+  </section>
+</main>
+
+<script>
+const onOff = p => p === "01" ? "<b>on</b>" : p === "00" ? "<b>off</b>" : `[${p}]`;
+const MODES = { "01": "anti-wind", "02": "transparency", "03": "adaptive" };
+const STATES = { "00": "off", "01": "on", "02": "auto" };
+const DECODE = {
+  "0495:0683": p => `battery <b>${parseInt(p, 16)}%</b>`,
+  "0495:0703": p => `battery <b>${parseInt(p, 16)}%</b>`,
+  "0495:0682": p => `battery-related (0682) [${p}]`,
+  "0495:1A85": p => `ANC ${onOff(p)}`,
+  "0495:1885": p => `transparency ${onOff(p)}`,
+  "0495:1A83": p => `transparency level <b>${parseInt(p, 16)}</b>`,
+  "0495:1A81": p => {
+    const b = p.split(" "); const out = [];
+    for (let i = 0; i + 1 < b.length; i += 2) out.push(`${MODES[b[i]] || b[i]} <b>${STATES[b[i + 1]] || b[i + 1]}</b>`);
+    return "noise control: " + out.join(", ");
+  },
+  "0495:0107": () => "notification registered",
+  "0495:0482": p => p === "02" ? "<b>off-head</b>" : p === "03" ? "<b>on-head</b>" : `wear [${p}]`,
+  "0495:0502": p => p === "02" ? "wear state: <b>off-head</b>" : p === "03" ? "wear state: <b>on-head</b>" : `wear [${p}]`,
+  "0495:0880": p => p === "01" ? "audio stream <b>active</b>" : p === "FF" ? "audio stream <b>idle</b>" : `stream/codec [${p}]`,
+  "0495:089A": p => { const hz = parseInt(p.replace(/ /g, ""), 16); return hz ? `sample rate <b>${hz} Hz</b>` : "sample rate <b>none</b>"; },
+  "001D:0187": p => `core error [${p}]`,
+};
+const decode = f => {
+  const fn = DECODE[`${f.vendor}:${f.cmd}`];
+  if (fn) return fn(f.payload || "");
+  if (f.vendor === "0495" && f.cmd.startsWith("10")) return "EQ state (not decoded)";
+  if (f.kind === "error") return `<b style="color:var(--err)">device error</b> for ${f.cmd} [${f.payload}]`;
+  if (f.kind === "response") return `<b>OK</b>${f.payload ? "" : " (empty reply)"}`;
+  return "<i>unknown</i>";
+};
+
+let plans = [], plan = null, idx = -1, attribStep = null, running = false, listening = false, finished = false;
+let captured = {};
+let status = {};
+let answers = {};
+let notes = {};
+let sent = {};
+let replaying = true, replayTimer = null;
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  return r.json();
+}
+const mark = (action, extra = {}) => post("/mark", { action, ...extra });
+
+async function loadPlans() {
+  const r = await (await fetch("/plans")).json();
+  plans = r.plans;
+  $("planSelect").innerHTML = plans.map(p => `<option value="${p.id}">${esc(p.title || p.id)}</option>`).join("");
+  pickPlan();
+}
+function pickPlan(id) {
+  if (id) $("planSelect").value = id;
+  plan = plans.find(p => p.id === $("planSelect").value) || plans[0];
+  idx = -1; finished = false; captured = {}; status = {}; answers = {}; notes = {}; sent = {};
+  $("planGoal").textContent = plan ? plan.goal || "" : "No plans found in Tools/probe-ui/plans/.";
+  renderSteps();
+}
+
+let editing = null, listDirty = false; // list re-render pauses while typing a note
+function renderSteps() {
+  if (!plan) return;
+  if (editing) { listDirty = true; return; }
+  const items = plan.steps.map((s, i) => {
+    const caps = captured[s.id];
+    const cls = [i === idx && !finished ? "current" : "", status[s.id] || ""].join(" ");
+    const chips = caps === undefined ? "" :
+      (caps.length ? caps.map(c => `<span class="chip" title="${esc(c.title)}">${esc(c.label)}</span>`).join("")
+                   : `<span class="chip none">no frames</span>`);
+    return `<li class="${cls}"><span class="n">${status[s.id] === "done" ? "✓" : i + 1}</span><span>${esc(s.do)}</span>
+      <div class="frames">${chips}</div>${extras(s.id)}</li>`;
+  });
+  items.push(`<li><span class="n">✎</span><span style="color:var(--muted)">Notes about the whole session</span>${extras("session")}</li>`);
+  $("stepList").innerHTML = items.join("");
+}
+function extras(id) {
+  const a = answers[id] ? `<div class="answer">answer: <b>${esc(answers[id])}</b></div>` : "";
+  const n = (notes[id] || []).map(x => `<div class="noteline"><span>${esc(x.t.slice(0, 8))}</span> ${esc(x.text)}</div>`).join("");
+  return `<div class="extras">${a}${n}<button class="linkbtn" data-note="${esc(id)}">+ note</button></div>`;
+}
+$("stepList").addEventListener("click", e => {
+  const b = e.target.closest("[data-note]"); if (!b || editing) return;
+  editing = b.dataset.note;
+  const box = document.createElement("div"); box.className = "noteedit";
+  box.innerHTML = `<textarea placeholder="What happened? (saved to the session log)"></textarea>
+    <div class="actions"><button class="primary">Save note</button><button>Cancel</button></div>`;
+  b.replaceWith(box);
+  const ta = box.querySelector("textarea"); ta.focus();
+  const close = () => { editing = null; if (listDirty) { listDirty = false; } renderSteps(); };
+  box.querySelector(".primary").onclick = async () => {
+    const text = ta.value.trim();
+    if (text) await mark("note", { step: editing, text });
+    close();
+  };
+  box.querySelector("button:not(.primary)").onclick = close;
+  ta.addEventListener("keydown", ev => { if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) box.querySelector(".primary").click(); if (ev.key === "Escape") close(); });
+});
+
+let timer = null, pendingSend = null;
+function showStep(i, emit = true) {
+  clearInterval(timer); $("countdown").textContent = "";
+  idx = i;
+  if (!plan || i >= plan.steps.length) { finish(emit); return; }
+  const s = plan.steps[i];
+  attribStep = s.id; captured[s.id] = captured[s.id] || [];
+  $("stepEyebrow").textContent = `Step ${i + 1} of ${plan.steps.length}`;
+  $("stepDo").textContent = s.do;
+  $("stepWhy").textContent = s.why || "";
+  $("note").value = "";
+  $("doneBtn").disabled = false; $("skipBtn").disabled = false; $("redoBtn").disabled = i === 0;
+  $("ask").classList.remove("on"); $("sendbox").classList.remove("on");
+  pendingSend = null;
+  if (s.send) {
+    const { cmd, payload = "" } = s.send;
+    $("sendbox").classList.add("on");
+    $("sendLabel").textContent = `0495:${cmd}${payload ? " [" + payload + "]" : ""}`;
+    $("sendReply").textContent = "not sent yet"; $("sendReply").className = "reply";
+    $("sendBtn").style.display = ""; $("sendBtn").disabled = false;
+    $("doneBtn").style.display = "none";
+  } else {
+    $("sendBtn").style.display = "none"; $("doneBtn").style.display = "";
+  }
+  if (emit) mark("start", { step: s.id, text: s.do });
+  if (s.auto && emit) {
+    let left = s.auto; $("doneBtn").disabled = true;
+    $("countdown").textContent = `${left}s…`;
+    timer = setInterval(() => { left--; $("countdown").textContent = `${left}s…`; if (left <= 0) { clearInterval(timer); complete("done"); } }, 1000);
+  }
+  renderSteps();
+}
+
+function showAsk(s) {
+  if (!s.ask) { complete("done"); return; }
+  $("askQ").textContent = s.ask.q;
+  $("askOpts").innerHTML = "";
+  for (const opt of s.ask.options || ["Yes", "No", "Not sure"]) {
+    const b = document.createElement("button"); b.textContent = opt;
+    b.onclick = () => { mark("answer", { step: s.id, text: opt }); complete("done"); };
+    $("askOpts").appendChild(b);
+  }
+  $("ask").classList.add("on");
+}
+async function doSend() {
+  const s = plan.steps[idx]; if (!s || !s.send) return;
+  $("sendBtn").disabled = true;
+  pendingSend = s.send.cmd;
+  const r = await post("/send", s.send);
+  if (!r.ok) { $("sendReply").textContent = "refused: " + r.info; $("sendReply").className = "reply err"; return; }
+  if ($("sendReply").className === "reply") $("sendReply").textContent = "sent, waiting for reply…";
+  setTimeout(() => showAsk(s), 1200);
+}
+function showReply(e) {
+  if (!pendingSend) return;
+  const base = (parseInt(e.cmd, 16) & ~0x0180).toString(16).toUpperCase().padStart(4, "0");
+  if (base !== pendingSend || (e.kind !== "response" && e.kind !== "error")) return;
+  $("sendReply").innerHTML = (e.kind === "error" ? "device error " : "reply ") + `${e.cmd}${e.payload ? " [" + e.payload + "]" : ""} · ` + decode(e);
+  $("sendReply").className = "reply " + (e.kind === "error" ? "err" : "ok");
+}
+
+function complete(how) {
+  const s = plan.steps[idx]; if (!s) return;
+  const note = $("note").value.trim();
+  mark(how, { step: s.id, ...(note ? { text: note } : {}) });
+  status[s.id] = how === "done" ? "done" : "skipped";
+  $("doneBtn").disabled = true; $("skipBtn").disabled = true; $("askOpts").querySelectorAll("button").forEach(b => b.disabled = true);
+  if (how === "skip") { showStep(idx + 1); return; }
+  // Late frames still count toward this step for 3 s.
+  const bar = $("settle"); bar.classList.add("on");
+  bar.firstElementChild.style.transition = "none"; bar.firstElementChild.style.width = "0";
+  requestAnimationFrame(() => { bar.firstElementChild.style.transition = "width 3s linear"; bar.firstElementChild.style.width = "100%"; });
+  setTimeout(() => { bar.classList.remove("on"); showStep(idx + 1); }, 3000);
+  renderSteps();
+}
+
+function finish(emit = true) {
+  finished = true; attribStep = "after-plan";
+  $("stepEyebrow").textContent = "Plan complete";
+  $("stepDo").textContent = "All done. Thanks!";
+  $("stepWhy").textContent = "Add notes to any step below if you remember anything else, then press Stop and tell Claude.";
+  $("doneBtn").disabled = true; $("skipBtn").disabled = true;
+  $("sendBtn").style.display = "none"; $("doneBtn").style.display = ""; $("sendbox").classList.remove("on"); $("ask").classList.remove("on");
+  if (emit) mark("plan-complete");
+  renderSteps();
+}
+
+function endReplay() {
+  if (!replaying) return;
+  replaying = false; clearTimeout(replayTimer);
+  if (!plan || idx < 0 && !finished) { if (running && listening) showStep(0); return; }
+  if (finished) { finish(false); return; }
+  const s = plan.steps[idx];
+  if (status[s.id]) { if (running) showStep(idx + 1); else renderSteps(); return; } // was mid-settle
+  showStep(idx, false);
+  if (s.send && sent[s.id]) {
+    $("sendBtn").disabled = true; pendingSend = s.send.cmd;
+    if ($("sendReply").className === "reply") $("sendReply").textContent = "sent (reply not seen)";
+    if (running) showAsk(s);
+  }
+  if (!running) { $("doneBtn").disabled = true; $("skipBtn").disabled = true; $("sendBtn").disabled = true; }
+}
+function applyMark(e) {
+  const step = e.step;
+  if (e.action === "start") {
+    const i = plan ? plan.steps.findIndex(s => s.id === step) : -1;
+    if (i >= 0) { idx = i; attribStep = step; captured[step] = captured[step] || []; finished = false; }
+  } else if (e.action === "done") { status[step] = "done"; if (e.text) (notes[step] = notes[step] || []).push({ t: e.t, text: e.text }); }
+  else if (e.action === "skip") status[step] = "skipped";
+  else if (e.action === "redo") { delete status[step]; captured[step] = []; delete answers[step]; delete sent[step]; }
+  else if (e.action === "answer") answers[step] = e.text;
+  else if (e.action === "note") (notes[step] = notes[step] || []).push({ t: e.t, text: e.text });
+  else if (e.action === "plan-complete") finished = true;
+  renderSteps();
+}
+
+let rows = 0;
+function addRow(cls, t, id, meaning) {
+  const feed = $("feed");
+  if (!rows) feed.innerHTML = "";
+  rows++;
+  const div = document.createElement("div");
+  div.className = `row ${replaying ? "" : "new"} ${cls}`;
+  div.innerHTML = `<span class="t">${t}</span><span class="id">${id}</span><span class="meaning">${meaning}</span>`;
+  feed.appendChild(div);
+  if ($("autoScroll").checked) feed.scrollTop = feed.scrollHeight;
+}
+
+function onEvent(e) {
+  if (e.type === "replay-end") { endReplay(); return; }
+  if (replaying) { clearTimeout(replayTimer); replayTimer = setTimeout(endReplay, 300); }
+  if (e.type === "frame") {
+    if (e.dir === "tx" && attribStep && plan) {
+      const s = plan.steps.find(x => x.id === attribStep);
+      if (s && s.send && s.send.cmd === e.cmd) { sent[s.id] = true; if (replaying) pendingSend = e.cmd; }
+    }
+    if (e.dir === "rx") showReply(e);
+    const label = `${e.cmd}${e.payload ? " " + e.payload : ""}`;
+    if (e.dir === "rx" && attribStep && attribStep !== "after-plan" && captured[attribStep])
+      captured[attribStep].push({ label: e.payload.length > 12 ? e.cmd + " …" : label, title: label + " · " + decode(e).replace(/<[^>]+>/g, "") }), renderSteps();
+    if (e.dir === "tx" && !$("showTx").checked) return;
+    addRow(`${e.kind} ${e.dir}`, e.t, `${e.dir === "tx" ? "→ " : ""}${e.cmd}`, `${e.payload ? `<span style="font-family:var(--mono)">[${e.payload}]</span> ` : ""}${decode(e)}`);
+  } else if (e.type === "mark") {
+    applyMark(e);
+    if (e.action === "start") addRow("mark", e.t, `▶ ${esc(e.step)}`, esc(e.text || ""));
+    else if (e.action === "done" || e.action === "skip") addRow("mark", e.t, `${e.action === "done" ? "✓" : "↷"} ${esc(e.step)}`, e.text ? `note: ${esc(e.text)}` : "");
+    else if (e.action === "answer") addRow("mark", e.t, `? ${esc(e.step)}`, `answer: <b>${esc(e.text)}</b>`);
+    else if (e.action === "note") addRow("mark", e.t, `✎ ${esc(e.step)}`, `note: ${esc(e.text)}`);
+    else addRow("mark", e.t, esc(e.action), esc(e.text || ""));
+  } else if (e.type === "probe") {
+    addRow("probe", e.t, "probe", esc(e.line));
+  } else if (e.type === "session") {
+    if (e.state === "starting") {
+      if (e.plan && plans.some(p => p.id === e.plan)) pickPlan(e.plan); else pickPlan();
+      running = true; listening = false; rows = 0; setStatus("starting", "connecting…"); addRow("probe", e.t, "session", `log → ${esc(e.log)}`);
+    }
+    if (e.state === "listening") {
+      listening = true; setStatus("live", "listening");
+      attribStep = "initial-state";
+      if (!replaying) {
+        $("stepEyebrow").textContent = "Connecting"; $("stepDo").textContent = "Reading current state…"; $("stepWhy").textContent = "";
+        setTimeout(() => { if (running && idx < 0) showStep(0); }, 1500);
+      }
+    }
+    if (e.state === "stopped") {
+      running = false; listening = false; clearInterval(timer);
+      setStatus("", `stopped${e.exit > 0 ? " (probe error, see feed)" : ""}`);
+      $("doneBtn").disabled = true; $("skipBtn").disabled = true; $("redoBtn").disabled = true; $("sendBtn").disabled = true;
+    }
+    syncButtons();
+  }
+}
+function setStatus(cls, text) { $("dot").className = "dot " + cls; $("statusText").textContent = text; }
+function syncButtons() { $("startBtn").disabled = running; $("stopBtn").disabled = !running; $("planSelect").disabled = running; }
+
+$("planSelect").onchange = () => pickPlan();
+$("startBtn").onclick = async () => {
+  pickPlan();
+  const r = await post("/start", { plan: plan.id });
+  if (!r.ok) alert(r.info);
+};
+$("stopBtn").onclick = () => post("/stop");
+$("doneBtn").onclick = () => complete("done");
+$("sendBtn").onclick = doSend;
+$("skipBtn").onclick = () => complete("skip");
+$("redoBtn").onclick = () => { const prev = plan.steps[idx - 1]; if (prev) { mark("redo", { step: prev.id }); delete status[prev.id]; captured[prev.id] = []; showStep(idx - 1); } };
+document.addEventListener("keydown", e => {
+  if (e.key !== "Enter" || ["TEXTAREA", "INPUT"].includes(document.activeElement.tagName)) return;
+  if ($("sendBtn").style.display !== "none" && !$("sendBtn").disabled) { e.preventDefault(); doSend(); }
+  else if ($("doneBtn").style.display !== "none" && !$("doneBtn").disabled) { e.preventDefault(); complete("done"); }
+});
+
+loadPlans().then(async () => {
+  running = (await (await fetch("/plans")).json()).running;
+  syncButtons();
+  replayTimer = setTimeout(endReplay, 600);
+  const es = new EventSource("/events");
+  es.onmessage = m => onEvent(JSON.parse(m.data));
+  es.onerror = () => setStatus("", "server disconnected");
+});
+</script>
+</body>
+</html>

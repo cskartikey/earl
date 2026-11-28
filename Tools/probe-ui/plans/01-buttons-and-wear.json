@@ -1,0 +1,17 @@
+{
+  "title": "Buttons, gestures and wear detection",
+  "goal": "Map every physical control and on/off-head event to the notifications it produces.",
+  "steps": [
+    { "id": "baseline", "do": "Don't touch anything.", "why": "Records idle noise so we can ignore it later.", "auto": 8 },
+    { "id": "btn-1", "do": "Press the noise-control button ONCE.", "why": "Last time this toggled transparency (1885 + 1A83)." },
+    { "id": "btn-2", "do": "Press the noise-control button ONCE more.", "why": "Should toggle back." },
+    { "id": "btn-double", "do": "Double-press the noise-control button quickly.", "why": "Is a double-press a different action?" },
+    { "id": "btn-long", "do": "Press and HOLD the noise-control button for ~3 seconds, then release.", "why": "Long-press may switch ANC/adaptive." },
+    { "id": "off-head", "do": "Take the headphones OFF and set them down. Leave them off.", "why": "Looking for an on-head notification (feature 2, cmd 04xx)." },
+    { "id": "on-head", "do": "Put the headphones back ON.", "why": "Should be the opposite of the previous step." },
+    { "id": "play", "do": "Start some music on the Mac (any app).", "why": "Gives the touch gestures something to control." },
+    { "id": "tap-pause", "do": "Double-tap the touchpad to pause.", "why": "Media controls probably go over AVRCP, not GAIA. Confirming." },
+    { "id": "swipe-vol", "do": "Swipe up on the touchpad to raise the volume, then swipe down.", "why": "Same: AVRCP or GAIA?" },
+    { "id": "free", "do": "Anything else you'd like to try. Describe it in the note box before you click Done.", "why": "Catch-all." }
+  ]
+}
