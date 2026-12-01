@@ -4,6 +4,8 @@ Menu bar control for Sennheiser MOMENTUM 4 on macOS.
 
 <p align="center"><img src="docs/icon.png" width="128" alt="Earl"></p>
 
+<p align="center"><img src="docs/demo.gif" width="540" alt="Earl's menu bar panel switching between noise cancelling, transparency and off"></p>
+
 - Noise cancelling, transparency or off
 - Transparency without pausing your music
 - Adaptive, ambient level, wind reduction
