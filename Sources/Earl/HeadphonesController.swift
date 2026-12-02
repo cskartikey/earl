@@ -39,6 +39,7 @@ final class HeadphonesController: NSObject, ObservableObject {
     private let deviceName = "MOMENTUM 4"
     private var connection: GAIAConnection?
     private var connectNotification: IOBluetoothUserNotification?
+    private var disconnectNotification: IOBluetoothUserNotification?
     private var retryTimer: Timer?
     private var modeWork: DispatchWorkItem?
     private var holdModeUntil = Date.distantPast
@@ -56,9 +57,9 @@ final class HeadphonesController: NSObject, ObservableObject {
             forConnectNotifications: self, selector: #selector(bluetoothDeviceConnected(_:device:)))
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(didWake), name: NSWorkspace.didWakeNotification, object: nil)
-        retryTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
-            self?.connectIfNeeded()
-        }
+        let timer = Timer(timeInterval: 15, repeats: true) { [weak self] _ in self?.connectIfNeeded() }
+        RunLoop.main.add(timer, forMode: .common) // keep retrying while the menu is open
+        retryTimer = timer
         connectIfNeeded()
     }
 
@@ -68,8 +69,19 @@ final class HeadphonesController: NSObject, ObservableObject {
 
     @objc private func bluetoothDeviceConnected(_ note: IOBluetoothUserNotification, device: IOBluetoothDevice) {
         guard (device.name ?? "").localizedCaseInsensitiveContains(deviceName) else { return }
+        disconnectNotification?.unregister()
+        disconnectNotification = device.register(
+            forDisconnectNotification: self, selector: #selector(bluetoothDeviceDisconnected(_:device:)))
         // GAIA isn't ready the instant the headset connects.
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.connectIfNeeded() }
+    }
+
+    /// The RFCOMM close callback doesn't always arrive when the headset powers off.
+    @objc private func bluetoothDeviceDisconnected(_ note: IOBluetoothUserNotification, device: IOBluetoothDevice) {
+        note.unregister()
+        disconnectNotification = nil
+        connection?.close()
+        channelClosed()
     }
 
     @objc private func didWake() {
@@ -83,6 +95,11 @@ final class HeadphonesController: NSObject, ObservableObject {
     }
 
     func connectIfNeeded() {
+        if let c = connection, !c.isOpen, status != .connecting {
+            // Stale: the channel died without telling us.
+            c.close()
+            connection = nil
+        }
         guard connection == nil else { return }
         guard let device = GAIAConnection.findDevice(nameContaining: deviceName) else {
             status = .notPaired

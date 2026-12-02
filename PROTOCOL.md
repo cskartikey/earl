@@ -1,6 +1,6 @@
 # MOMENTUM 4 protocol
 
-Qualcomm GAIA v3 over RFCOMM. SDP service `GAIA` (channel 2 here). Don't use channel 14 (iAP2).
+Qualcomm GAIA v3 over RFCOMM. SDP service class `a2129ff3-081b-4c45-8afe-469d9c4842ec`, channel 2 here. Name `GAIA` on older firmware, empty now. Don't use channel 14 (iAP2).
 
 Frame: `FF 03 LL LL VV VV CC CC payload`, length = payload only. Vendor `0495` (Sennheiser) unless noted.
 Response = `cmd | 0100`, notification = `cmd | 0080`, error = `cmd | 0180`.

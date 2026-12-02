@@ -27,6 +27,8 @@ public final class GAIAConnection: NSObject, IOBluetoothRFCOMMChannelDelegate {
     public struct Service: CustomStringConvertible {
         public let name: String?
         public let channel: BluetoothRFCOMMChannelID
+        /// Matched by name or by the M4's GAIA class UUID (newer firmware leaves the name out).
+        public let isGAIA: Bool
         public var description: String { "ch \(channel)  \(name ?? "(unnamed)")" }
     }
 
@@ -55,12 +57,20 @@ public final class GAIAConnection: NSObject, IOBluetoothRFCOMMChannelDelegate {
         pairedDevices().first { ($0.name ?? "").localizedCaseInsensitiveContains(needle) }
     }
 
+    /// SDP service class of the M4's GAIA record (channel 2).
+    public static let gaiaServiceUUID = IOBluetoothSDPUUID(
+        bytes: [0xA2, 0x12, 0x9F, 0xF3, 0x08, 0x1B, 0x4C, 0x45, 0x8A, 0xFE, 0x46, 0x9D, 0x9C, 0x48, 0x42, 0xEC] as [UInt8],
+        length: 16)
+
     public static func rfcommServices(of device: IOBluetoothDevice) -> [Service] {
         let records = (device.services as? [IOBluetoothSDPServiceRecord]) ?? []
         return records.compactMap { record in
             var id: BluetoothRFCOMMChannelID = 0
             guard record.getRFCOMMChannelID(&id) == kIOReturnSuccess else { return nil }
-            return Service(name: record.getServiceName(), channel: id)
+            let name = record.getServiceName()
+            let isGAIA = (name ?? "").localizedCaseInsensitiveContains("gaia")
+                || record.matchesUUIDArray([gaiaServiceUUID])
+            return Service(name: name, channel: id, isGAIA: isGAIA)
         }
     }
 
@@ -76,7 +86,7 @@ public final class GAIAConnection: NSObject, IOBluetoothRFCOMMChannelDelegate {
 
     public static func gaiaChannel(of device: IOBluetoothDevice) throws -> BluetoothRFCOMMChannelID {
         func lookup() -> BluetoothRFCOMMChannelID? {
-            rfcommServices(of: device).first { ($0.name ?? "").localizedCaseInsensitiveContains("gaia") }?.channel
+            rfcommServices(of: device).first { $0.isGAIA }?.channel
         }
         if let ch = lookup() { return ch }
         refreshServices(of: device)
